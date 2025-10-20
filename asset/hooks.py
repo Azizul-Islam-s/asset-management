@@ -86,10 +86,51 @@ fixtures = [
             "reference_doctype": "Asset Repair",  # Doctype linked script
             "disabled": 0                           # Only enabled scripts
         }
-    }
+    },
 
-    # # Dashboard Chart
-    # {"doctype": "Dashboard Chart"},
+    # Dashboard Charts
+    # -----------------------
+    {
+        "doctype": "Dashboard Chart",
+        "filters": {
+            "name": ["in", [
+                "Active Downtime",
+                "Machine Breakdown Analysis",
+                "Mechanic Analysis",
+                "Machine Analysis"
+            ]]
+        }
+    },
+
+    # -----------------------
+    # Dashboard Cards
+    # -----------------------
+    {
+        "doctype": "Number Card",
+        "filters": {
+            "name": ["in", [
+                "Total Downtime (Hours)",
+                "Machines Under Downtime",
+                "Repaired Tickets",
+                "Total Mechanic",
+                "Online Mechanic",
+                "Busy Mechanic",
+                "Total Electrician",
+                "Online Electrician",
+                "Busy Electrician",
+                "Average Response Time",
+                "Mean Time to Repair",
+                "Supervisor Approval Time",
+                "Mean Time Between Failure (MTBF)",
+                "ZERO BREAKDOWN MACHINE RATE (ZBMR)",
+                "Total Breakdown Tickets",
+                "Not Started",
+                "In Repair",
+                "Pending Approval",
+                "Repaired"
+            ]]
+        }
+    }
 
     # # Workspaces
     # {"doctype": "Workspace"}
