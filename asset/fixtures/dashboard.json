@@ -1,0 +1,159 @@
+[
+ {
+  "cards": [
+   {
+    "card": "Total Downtime (Hours)",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Machines Under Downtime",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Repaired Tickets",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Total Mechanic",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Online Mechanic",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Busy Mechanic",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Total Electrician",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Online Electrician",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Busy Electrician",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Average Response Time",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Mean Time to Repair",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Supervisor Approval Time",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Mean Time Between Failure (MTBF)",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "ZERO BREAKDOWN MACHINE RATE (ZBMR)",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Total Breakdown Tickets",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Not Started",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "In Repair",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Pending Approval",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   },
+   {
+    "card": "Repaired",
+    "parent": "Asset Dashboard",
+    "parentfield": "cards",
+    "parenttype": "Dashboard"
+   }
+  ],
+  "chart_options": "{\"color\":\"#d1d8dd\"}",
+  "charts": [
+   {
+    "chart": "Active Downtime",
+    "parent": "Asset Dashboard",
+    "parentfield": "charts",
+    "parenttype": "Dashboard",
+    "width": "Full"
+   },
+   {
+    "chart": "Machine Breakdown Analysis",
+    "parent": "Asset Dashboard",
+    "parentfield": "charts",
+    "parenttype": "Dashboard",
+    "width": "Full"
+   },
+   {
+    "chart": "Mechanic Analysis",
+    "parent": "Asset Dashboard",
+    "parentfield": "charts",
+    "parenttype": "Dashboard",
+    "width": "Half"
+   },
+   {
+    "chart": "Machine Analysis",
+    "parent": "Asset Dashboard",
+    "parentfield": "charts",
+    "parenttype": "Dashboard",
+    "width": "Half"
+   }
+  ],
+  "dashboard_name": "Asset Dashboard",
+  "docstatus": 0,
+  "doctype": "Dashboard",
+  "is_default": 0,
+  "is_standard": 0,
+  "modified": "2025-10-16 13:06:52.426794",
+  "module": null,
+  "name": "Asset Dashboard"
+ }
+]

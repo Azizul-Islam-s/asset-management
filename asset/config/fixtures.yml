@@ -1,0 +1,4 @@
+fixtures:
+  - dt: "Server Script"
+    filters:
+      module: "Asset"

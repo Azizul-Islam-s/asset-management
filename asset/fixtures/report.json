@@ -1,0 +1,354 @@
+[
+ {
+  "add_total_row": 0,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": "frappe.query_reports[\"Asset Downtime\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        }\r\n\r\n    ]\r\n};\r\n",
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-16 13:32:12.378190",
+  "module": "Asset",
+  "name": "Asset Downtime",
+  "prepared_report": 0,
+  "query": null,
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Asset Downtime",
+  "report_script": "if not filters:\r\n    filters = {}\r\n\r\nfrom_date = filters.get(\"from_date\")\r\nto_date = filters.get(\"to_date\")\r\n\r\nfrom_date = filters.get(\"from_date\")\r\nto_date = filters.get(\"to_date\")\r\n\r\ndata = frappe.db.sql(\"\"\"\r\n    SELECT\r\n \r\n        COALESCE(COUNT(\r\n            CASE WHEN workflow_state IN ('New Request','In Progress')\r\n            THEN 1 END\r\n        ), 0) AS machines_under_downtime,        \r\n        \r\n        ROUND(COALESCE(SUM(\r\n            CASE WHEN repair_status='Completed' \r\n                 AND workflow_state IN ('Completed','Approved') \r\n                 AND docstatus=1 \r\n            THEN downtime END\r\n        ), 0), 2) AS total_downtime,\r\n        COALESCE(COUNT(\r\n            CASE WHEN repair_status='Completed' \r\n                 AND workflow_state IN ('Completed','Approved') \r\n                 AND docstatus=1 \r\n            THEN 1 END\r\n        ), 0) AS repaired_tickets\r\n    FROM `tabAsset Repair`\r\n    WHERE DATE(failure_date) BETWEEN %s AND %s\r\n\"\"\", (from_date, to_date), as_dict=True)\r\n\r\nresult = data[0] if data else {\r\n    \"machines_under_downtime\": 0,\r\n    \"total_downtime\": 0,\r\n    \"repaired_tickets\": 0\r\n}\r\n\r\ncolumns = [\r\n    {\"label\": _(\"Machines Under Downtime\"), \"fieldname\": \"machines_under_downtime\", \"fieldtype\": \"Int\", \"width\": 220},\r\n    {\"label\": _(\"Total Downtime (Hours)\"), \"fieldname\": \"total_downtime\", \"fieldtype\": \"Float\", \"width\": 200},\r\n    {\"label\": _(\"Repaired Tickets\"), \"fieldname\": \"repaired_tickets\", \"fieldtype\": \"Int\", \"width\": 180},\r\n]\r\n\r\ndata = columns, [result]\r\n",
+  "report_type": "Script Report",
+  "roles": [
+   {
+    "parent": "Asset Downtime",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Asset Downtime",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   }
+  ],
+  "timeout": 0
+ },
+ {
+  "add_total_row": 0,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": null,
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-14 09:17:48.173797",
+  "module": "Asset",
+  "name": "Mechanic and Electrician Working Information",
+  "prepared_report": 0,
+  "query": null,
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Mechanic and Electrician Working Information",
+  "report_script": "data = frappe.db.sql(\"\"\"\r\n    WITH role_users AS (\r\n        SELECT DISTINCT hr.parent AS user, hr.role\r\n        FROM `tabHas Role` hr\r\n        WHERE hr.role IN ('Mechanic', 'Electrician')\r\n    ),\r\n    online_users AS (\r\n        SELECT DISTINCT user\r\n        FROM `tabSessions`\r\n        WHERE TIMESTAMPDIFF(MINUTE, lastupdate, NOW()) <= 60\r\n    ),\r\n    busy_users AS (\r\n        SELECT DISTINCT modified_by AS user\r\n        FROM `tabAsset Repair`\r\n        WHERE DATE(failure_date) = CURDATE() AND workflow_state = 'In Progress'\r\n    )\r\n    SELECT\r\n        -- Total Users\r\n        (SELECT COUNT(*) FROM role_users WHERE role = 'Mechanic') AS total_mechanic,\r\n        (SELECT COUNT(*) FROM role_users WHERE role = 'Electrician') AS total_electrician,\r\n\r\n        -- Online Users\r\n        (SELECT COUNT(*) FROM role_users WHERE role = 'Mechanic' AND user IN (SELECT user FROM online_users)) AS online_mechanic,\r\n        (SELECT COUNT(*) FROM role_users WHERE role = 'Electrician' AND user IN (SELECT user FROM online_users)) AS online_electrician,\r\n\r\n        -- Busy Users\r\n        (SELECT COUNT(*) FROM role_users WHERE role = 'Mechanic' AND user IN (SELECT user FROM busy_users)) AS busy_mechanic,\r\n        (SELECT COUNT(*) FROM role_users WHERE role = 'Electrician' AND user IN (SELECT user FROM busy_users)) AS busy_electrician\r\n\"\"\", as_dict=True)\r\n\r\nresult = data[0] if data else {\r\n    \"total_mechanic\": 0,\r\n    \"online_mechanic\": 0,\r\n    \"busy_mechanic\": 0,\r\n    \"total_electrician\": 0,\r\n    \"online_electrician\": 0,\r\n    \"busy_electrician\": 0\r\n}\r\n\r\n\r\ncolumns = [\r\n    {\"label\": _(\"Total Mechanic\"), \"fieldname\": \"total_mechanic\", \"fieldtype\": \"Int\", \"width\": 220},\r\n    {\"label\": _(\"Online Mechanic\"), \"fieldname\": \"online_mechanic\", \"fieldtype\": \"Int\", \"width\": 220},\r\n    {\"label\": _(\"Busy Machanic\"), \"fieldname\": \"busy_mechanic\", \"fieldtype\": \"Int\", \"width\": 220},\r\n    {\"label\": _(\"Total Electrician\"), \"fieldname\": \"total_electrician\", \"fieldtype\": \"Int\", \"width\": 220},\r\n    {\"label\": _(\"Online Electrician\"), \"fieldname\": \"online_electrician\", \"fieldtype\": \"Int\", \"width\": 220},\r\n    {\"label\": _(\"Busy Electrician\"), \"fieldname\": \"busy_electrician\", \"fieldtype\": \"Int\", \"width\": 220},\r\n]\r\n\r\ndata = columns, [result]\r\n",
+  "report_type": "Script Report",
+  "roles": [
+   {
+    "parent": "Mechanic and Electrician Working Information",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Mechanic and Electrician Working Information",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   }
+  ],
+  "timeout": 0
+ },
+ {
+  "add_total_row": 0,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": "frappe.query_reports[\"Asset Repair Timings\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        }\r\n\r\n    ]\r\n};\r\n",
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-16 13:34:04.150623",
+  "module": "Asset",
+  "name": "Asset Repair Timings",
+  "prepared_report": 0,
+  "query": null,
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Asset Repair Timings",
+  "report_script": "if not filters:\r\n    filters = {}\r\n\r\nfrom_date = filters.get(\"from_date\")\r\nto_date = filters.get(\"to_date\")\r\n#if not from_date or not to_date:\r\n    #frappe.throw(_(\"Please select From Date and To Date\"))\r\nfrom_date = frappe.utils.today()\r\nto_date = frappe.utils.today()\r\n# --- FETCH AVERAGE TIMINGS ---\r\ndata = frappe.db.sql(\"\"\"\r\n    SELECT\r\n        COALESCE(ROUND(AVG(TIMESTAMPDIFF(MINUTE, new_request_time, in_progress_time)),0),0) AS avg_response_time_min,\r\n        COALESCE(ROUND(AVG(TIMESTAMPDIFF(MINUTE, in_progress_time, completed_time)),0),0) AS mean_time_to_repair_min,\r\n        COALESCE(ROUND(AVG(TIMESTAMPDIFF(MINUTE, completed_time, approved_time)),0),0) AS supervisor_approval_time_min\r\n    FROM (\r\n        SELECT\r\n            ar.name AS asset_repair,\r\n            MIN(CASE WHEN JSON_EXTRACT(v.data, '$.workflow_state') = 'New Request' THEN v.creation END) AS new_request_time,\r\n            MIN(CASE WHEN JSON_EXTRACT(v.data, '$.workflow_state') = 'In Progress' THEN v.creation END) AS in_progress_time,\r\n            MIN(CASE WHEN JSON_EXTRACT(v.data, '$.workflow_state') = 'Completed' THEN v.creation END) AS completed_time,\r\n            MIN(CASE WHEN JSON_EXTRACT(v.data, '$.workflow_state') = 'Approved' THEN v.creation END) AS approved_time\r\n        FROM `tabAsset Repair` ar\r\n        LEFT JOIN `tabVersion` v\r\n            ON v.ref_doctype='Asset Repair' AND v.docname=ar.name\r\n        WHERE DATE(ar.creation) BETWEEN %s AND %s\r\n        GROUP BY ar.name\r\n    ) t\r\n\"\"\", (from_date, to_date), as_dict=True)\r\n\r\nmetrics = data[0] if data else {\r\n    \"avg_response_time_min\": 0,\r\n    \"mean_time_to_repair_min\": 0,\r\n    \"supervisor_approval_time_min\": 0\r\n}\r\n\r\n# --- ZERO BREAKDOWN MACHINE RATE (ZBMR) ---\r\ntotal_machines = frappe.db.count(\"Asset\")\r\nmachines_with_breakdown = frappe.db.sql(\"\"\"\r\n    SELECT COUNT(DISTINCT asset) FROM `tabAsset Repair`\r\n    WHERE DATE(creation) BETWEEN %s AND %s AND docstatus=1\r\n\"\"\", (from_date, to_date))[0][0]\r\n\r\nzero_breakdown_machines = total_machines - machines_with_breakdown\r\nzbmr = round((zero_breakdown_machines / total_machines) * 100, 2) if total_machines else 0\r\n\r\n# --- MEAN TIME BETWEEN FAILURE (MTBF) ---\r\n# Assume MTBF = total uptime (in minutes) / total failures\r\n# For demo, uptime = total days * 24 * 60 * total machines\r\ntotal_days = (frappe.utils.getdate(to_date) - frappe.utils.getdate(from_date)).days + 1\r\ntotal_operating_minutes = total_days * 24 * 60 * total_machines\r\nfailures_count = machines_with_breakdown\r\nmtbf_min = round(total_operating_minutes / failures_count, 0) if failures_count else 0\r\n\r\n# --- Convert minutes to hours + mins ---\r\ndef fmt_time(mins):\r\n    if not mins:   # None or 0\r\n        return \"0 hours 0 mins\"\r\n    hours = int(mins) // 60\r\n    minutes = int(mins) % 60\r\n    return f\"{hours} hours {minutes} mins\"\r\n\r\n## Add formatted results\r\n#metrics.update({\r\n#    \"avg_response_time\": fmt_time(metrics[\"avg_response_time_min\"]),\r\n#    \"mean_time_to_repair\": fmt_time(metrics[\"mean_time_to_repair_min\"]),\r\n#    \"supervisor_approval_time\": fmt_time(metrics[\"supervisor_approval_time_min\"]),\r\n#    \"mean_time_between_failure\": fmt_time(mtbf_min),\r\n#    \"zero_breakdown_machine_rate\": zbmr\r\n#})\r\n\r\nmetrics.update({\r\n    \"avg_response_time\": round(float(metrics[\"avg_response_time_min\"]/60)),\r\n    \"mean_time_to_repair\": round(float(metrics[\"mean_time_to_repair_min\"]/60)),\r\n    \"supervisor_approval_time\": round(float(metrics[\"supervisor_approval_time_min\"]/60)),\r\n    \"mean_time_between_failure\": round(float(mtbf_min/60)),\r\n    \"zero_breakdown_machine_rate\": zbmr\r\n})\r\n    \r\n# --- Columns for Query Report ---\r\ncolumns = [\r\n    {\"label\": _(\"Average Response Time\"), \"fieldname\": \"avg_response_time\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"Mean Time to Repair\"), \"fieldname\": \"mean_time_to_repair\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"Supervisor Approval Time\"), \"fieldname\": \"supervisor_approval_time\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"Mean Time Between Failure (MTBF)\"), \"fieldname\": \"mean_time_between_failure\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"ZERO BREAKDOWN MACHINE RATE (ZBMR)\"), \"fieldname\": \"zero_breakdown_machine_rate\", \"fieldtype\": \"Data\", \"width\": 220},\r\n]\r\n\r\ndata = columns, [metrics]\r\n",
+  "report_type": "Script Report",
+  "roles": [
+   {
+    "parent": "Asset Repair Timings",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Asset Repair Timings",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   }
+  ],
+  "timeout": 0
+ },
+ {
+  "add_total_row": 0,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": "frappe.query_reports[\"Asset Repair Summary\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        }\r\n\r\n    ]\r\n};\r\n",
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-16 13:44:23.056221",
+  "module": "Asset",
+  "name": "Asset Repair Summary",
+  "prepared_report": 0,
+  "query": null,
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Asset Repair Summary",
+  "report_script": "if not filters:\r\n    filters = {}\r\n\r\nfrom_date = filters.get(\"from_date\")\r\nto_date = filters.get(\"to_date\")\r\nif not from_date or not to_date:\r\n    from_date = frappe.utils.today()\r\n    to_date = frappe.utils.today()\r\n    # frappe.throw(_(\"Please select From Date and To Date\"))\r\nfrom_date = frappe.utils.today()\r\nto_date = frappe.utils.today()\r\n# --- FETCH AVERAGE TIMINGS ---\r\ntotal_repair = frappe.db.sql(\"\"\" SELECT COUNT(*) AS total_repair FROM `tabAsset Repair` WHERE DATE(failure_date) BETWEEN %s and %s\"\"\", (from_date, to_date), as_dict=True)\r\ntotal_tickets = total_repair[0]['total_repair']\r\nprint(total_tickets)\r\n# count status wise\r\nstatus_counts = frappe.db.sql(\"\"\"\r\n    SELECT workflow_state, COUNT(*) as count\r\n    FROM `tabAsset Repair`\r\n    WHERE DATE(failure_date) BETWEEN %s AND %s\r\n    GROUP BY workflow_state\r\n\"\"\", (from_date, to_date), as_dict=True)\r\n\r\nsummary = {\r\n    \"total_breakdown_tickets\": total_tickets,\r\n    \"not_started\": 0,\r\n    \"in_repair\": 0,\r\n    \"pending_approval\": 0,\r\n    \"repaired\": 0\r\n}\r\n\r\n# count mapping\r\nfor row in status_counts:\r\n    state = row.workflow_state\r\n    cnt = row.count\r\n    if state == \"New Request\":\r\n        #summary[\"not_started\"] = f\"{cnt} ({round(cnt/total_tickets*100) if total_tickets else 0}%)\"\r\n        summary[\"not_started\"] = cnt\r\n    elif state == \"In Progress\":\r\n        #summary[\"in_repair\"] = f\"{cnt} ({round(cnt/total_tickets*100) if total_tickets else 0}%)\"\r\n        summary[\"in_repair\"] = cnt\r\n    elif state == \"Completed\":\r\n        #summary[\"pending_approval\"] = f\"{cnt} ({round(cnt/total_tickets*100) if total_tickets else 0}%)\"\r\n        summary[\"pending_approval\"] = cnt\r\n    elif state == \"Approved\":\r\n        #summary[\"repaired\"] = f\"{cnt} ({round(cnt/total_tickets*100) if total_tickets else 0}%)\"\r\n        summary[\"repaired\"] = cnt\r\n# --- Columns for Query Report ---\r\ncolumns = [\r\n    {\"label\": _(\"Total Breakdown Tickets\"), \"fieldname\": \"total_breakdown_tickets\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"Not Started\"), \"not_started\": \"zero_breakdown_machine_rate\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"In Repair\"), \"fieldname\": \"in_repair\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"Pending Approval\"), \"fieldname\": \"pending_approval\", \"fieldtype\": \"Data\", \"width\": 220},\r\n    {\"label\": _(\"Repaired\"), \"fieldname\": \"repaired\", \"fieldtype\": \"Data\", \"width\": 220},\r\n]\r\nprint(summary)\r\ndata = columns, [summary]\r\n",
+  "report_type": "Script Report",
+  "roles": [
+   {
+    "parent": "Asset Repair Summary",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Asset Repair Summary",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   }
+  ],
+  "timeout": 0
+ },
+ {
+  "add_total_row": 0,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": "frappe.query_reports[\"Active Downtime\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        }\r\n\r\n    ]\r\n};\r\n",
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-16 13:43:36.470878",
+  "module": "Asset",
+  "name": "Active Downtime",
+  "prepared_report": 0,
+  "query": "# --- Filters ---\r\nif not filters:\r\n    filters = {}\r\n\r\nfrom_date = filters.get(\"from_date\") or frappe.utils.today()\r\nto_date = filters.get(\"to_date\") or frappe.utils.today()\r\n\r\n# --- Fetch Data ---\r\ndata = frappe.db.sql(\"\"\"\r\nWITH completed_actions AS (\r\n    SELECT\r\n        v.docname AS asset_repair,\r\n        v.creation AS completed_on,\r\n        v.owner AS completed_by\r\n    FROM `tabVersion` v\r\n    WHERE v.ref_doctype = 'Asset Repair'\r\n      AND JSON_CONTAINS(\r\n            JSON_EXTRACT(v.data, '$.changed'),\r\n            JSON_ARRAY('workflow_state','Completed')\r\n      )\r\n),\r\nvalid_users AS (\r\n    SELECT DISTINCT parent AS user\r\n    FROM `tabHas Role`\r\n    WHERE role IN ('Mechanic', 'Electrician')\r\n)\r\nSELECT\r\n    ar.name AS id,\r\n    ar.asset_name AS asset_name,\r\n    ast.location AS location,\r\n    it.custom_manufacturers_serial_number AS machine_serial_id,\r\n    ca.completed_by AS responsible_person,\r\n    CAST(ar.downtime * 60 AS UNSIGNED) AS downtime_mins,\r\n    ar.failure_date AS failure_date,\r\n    ca.completed_on AS completed_on\r\nFROM `tabAsset Repair` ar\r\nJOIN completed_actions ca ON ca.asset_repair = ar.name\r\nJOIN valid_users vu ON vu.user = ca.completed_by\r\nLEFT JOIN `tabAsset` ast ON ast.name = ar.asset\r\nLEFT JOIN `tabItem` it ON it.name = ast.item_code\r\nWHERE ar.docstatus = 1\r\n  AND CAST(ar.downtime * 60 AS UNSIGNED) > 0\r\n  AND DATE(ar.failure_date) BETWEEN %(from_date)s AND %(to_date)s\r\nORDER BY ar.failure_date ASC\r\n\"\"\", {\"from_date\": from_date, \"to_date\": to_date}, as_dict=True)\r\n\r\n# --- Columns ---\r\ncolumns = [\r\n    {\"label\": \"ID\", \"fieldname\": \"id\", \"fieldtype\": \"Data\", \"width\": 120},\r\n    {\"label\": \"Asset Name\", \"fieldname\": \"asset_name\", \"fieldtype\": \"Data\", \"width\": 200},\r\n    {\"label\": \"Location\", \"fieldname\": \"location\", \"fieldtype\": \"Data\", \"width\": 150},\r\n    {\"label\": \"Machine Serial ID\", \"fieldname\": \"machine_serial_id\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Responsible Person\", \"fieldname\": \"responsible_person\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Downtime (mins)\", \"fieldname\": \"downtime_mins\", \"fieldtype\": \"Int\", \"width\": 120},\r\n    {\"label\": \"Failure Date\", \"fieldname\": \"failure_date\", \"fieldtype\": \"Date\", \"width\": 120},\r\n    {\"label\": \"Completed On\", \"fieldname\": \"completed_on\", \"fieldtype\": \"Datetime\", \"width\": 150},\r\n]\r\n\r\n# --- Return for Script Report ---\r\ndata, columns\r\n",
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Active Downtime",
+  "report_script": "# --- Filters ---\r\nif not filters:\r\n    filters = {}\r\n\r\nfrom_date = filters.get(\"from_date\") or frappe.utils.today()\r\nto_date = filters.get(\"to_date\") or frappe.utils.today()\r\n\r\n# --- Fetch Data ---\r\nresult = frappe.db.sql(\"\"\"\r\nWITH completed_actions AS (\r\n    SELECT\r\n        v.docname AS asset_repair,\r\n        v.creation AS completed_on,\r\n        v.owner AS completed_by\r\n    FROM `tabVersion` v\r\n    WHERE v.ref_doctype = 'Asset Repair'\r\n      AND JSON_CONTAINS(\r\n            JSON_EXTRACT(v.data, '$.changed'),\r\n            JSON_ARRAY('workflow_state','Completed')\r\n      )\r\n),\r\nvalid_users AS (\r\n    SELECT DISTINCT parent AS user\r\n    FROM `tabHas Role`\r\n    WHERE role IN ('Mechanic', 'Electrician')\r\n)\r\nSELECT\r\n    ar.name AS id,\r\n    ar.asset_name AS asset_name,\r\n    ast.location AS location,\r\n    it.custom_manufacturers_serial_number AS machine_serial_id,\r\n    ca.completed_by AS responsible_person,\r\n    CAST(ar.downtime * 60 AS UNSIGNED) AS downtime_mins,\r\n    ar.failure_date AS failure_date,\r\n    ca.completed_on AS completed_on\r\nFROM `tabAsset Repair` ar\r\nJOIN completed_actions ca ON ca.asset_repair = ar.name\r\nJOIN valid_users vu ON vu.user = ca.completed_by\r\nLEFT JOIN `tabAsset` ast ON ast.name = ar.asset\r\nLEFT JOIN `tabItem` it ON it.name = ast.item_code\r\nWHERE ar.docstatus = 1\r\n  AND CAST(ar.downtime * 60 AS UNSIGNED) > 0\r\n  AND DATE(ar.failure_date) BETWEEN %(from_date)s AND %(to_date)s\r\nORDER BY ar.failure_date ASC\r\n\"\"\", {\"from_date\": from_date, \"to_date\": to_date}, as_dict=True)\r\n\r\n# --- Columns ---\r\ncolumns = [\r\n    {\"label\": \"ID\", \"fieldname\": \"id\", \"fieldtype\": \"Data\", \"width\": 120},\r\n    {\"label\": \"Asset Name\", \"fieldname\": \"asset_name\", \"fieldtype\": \"Data\", \"width\": 200},\r\n    {\"label\": \"Location\", \"fieldname\": \"location\", \"fieldtype\": \"Data\", \"width\": 150},\r\n    {\"label\": \"Machine Serial ID\", \"fieldname\": \"machine_serial_id\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Responsible Person\", \"fieldname\": \"responsible_person\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Downtime (mins)\", \"fieldname\": \"downtime_mins\", \"fieldtype\": \"Int\", \"width\": 120},\r\n    {\"label\": \"Failure Date\", \"fieldname\": \"failure_date\", \"fieldtype\": \"Datetime\", \"width\": 120},\r\n    {\"label\": \"Completed On\", \"fieldname\": \"completed_on\", \"fieldtype\": \"Datetime\", \"width\": 150},\r\n]\r\n\r\n# --- Return for Script Report ---\r\ndata = columns, result\r\n",
+  "report_type": "Script Report",
+  "roles": [
+   {
+    "parent": "Active Downtime",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   },
+   {
+    "parent": "Active Downtime",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Active Downtime",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Supervisor"
+   },
+   {
+    "parent": "Active Downtime",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Mechanic"
+   }
+  ],
+  "timeout": 0
+ },
+ {
+  "add_total_row": 1,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": "frappe.query_reports[\"Machine Breakdown Analysis\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"brand\",\r\n            \"label\": __(\"Brand\"),\r\n            \"fieldtype\": \"Link\",\r\n            \"options\": \"Item\",   // we will filter by item.brand server-side\r\n        },\r\n        {\r\n            \"fieldname\": \"category\",\r\n            \"label\": __(\"Category\"),\r\n            \"fieldtype\": \"Select\",\r\n            \"options\": [],  // will be populated onload\r\n        },\r\n        {\r\n            \"fieldname\": \"sub_category\",\r\n            \"label\": __(\"Sub-Category\"),\r\n            \"fieldtype\": \"Link\",\r\n            \"options\": \"Item Group\",\r\n        },\r\n        {\r\n            \"fieldname\": \"breakdown_reason\",\r\n            \"label\": __(\"Breakdown Reason\"),\r\n            \"fieldtype\": \"Link\",\r\n            \"options\": \"Breakdown Reason\",\r\n        },\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today(),\r\n            \"reqd\": 1\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today(),\r\n            \"reqd\": 1\r\n        },\r\n        {\r\n            \"fieldname\": \"group_by\",\r\n            \"label\": __(\"Group By\"),\r\n            \"fieldtype\": \"Select\",\r\n            \"options\": \"Category\\nBrand\\nBreakdown Reason\\nSub-Category\",\r\n            \"default\": \"Brand\"\r\n        }\r\n    ],\r\n\r\n    onload: function(report) {\r\n        // Populate Category (distinct custom_item_main_group from Item)\r\n        frappe.db.get_list('Item', {\r\n            fields: ['distinct custom_item_main_group as category'],\r\n            limit_page_length: 0\r\n        }).then(r => {\r\n            // Prepare category options\r\n            let categories = [''];  // First option blank (means ALL)\r\n            categories = categories.concat(\r\n                (r || []).map(d => d.category).filter(Boolean)\r\n            );\r\n    \r\n            // Attach to filter\r\n            let f = report.get_filter('category');\r\n            if (f) {\r\n                f.df.options = categories.join('\\n');  // newline separated for SELECT field\r\n                f.refresh();\r\n            }\r\n        });\r\n    }\r\n};\r\n",
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-16 13:42:47.277006",
+  "module": "Asset",
+  "name": "Machine Breakdown Analysis",
+  "prepared_report": 0,
+  "query": "# --- Filters ---\r\nif not filters:\r\n    filters = {}\r\n\r\nfrom_date = filters.get(\"from_date\") or frappe.utils.today()\r\nto_date = filters.get(\"to_date\") or frappe.utils.today()\r\n\r\n# --- Fetch Data ---\r\ndata = frappe.db.sql(\"\"\"\r\nWITH completed_actions AS (\r\n    SELECT\r\n        v.docname AS asset_repair,\r\n        v.creation AS completed_on,\r\n        v.owner AS completed_by\r\n    FROM `tabVersion` v\r\n    WHERE v.ref_doctype = 'Asset Repair'\r\n      AND JSON_CONTAINS(\r\n            JSON_EXTRACT(v.data, '$.changed'),\r\n            JSON_ARRAY('workflow_state','Completed')\r\n      )\r\n),\r\nvalid_users AS (\r\n    SELECT DISTINCT parent AS user\r\n    FROM `tabHas Role`\r\n    WHERE role IN ('Mechanic', 'Electrician')\r\n)\r\nSELECT\r\n    ar.name AS id,\r\n    ar.asset_name AS asset_name,\r\n    ast.location AS location,\r\n    it.custom_manufacturers_serial_number AS machine_serial_id,\r\n    ca.completed_by AS responsible_person,\r\n    CAST(ar.downtime * 60 AS UNSIGNED) AS downtime_mins,\r\n    ar.failure_date AS failure_date,\r\n    ca.completed_on AS completed_on\r\nFROM `tabAsset Repair` ar\r\nJOIN completed_actions ca ON ca.asset_repair = ar.name\r\nJOIN valid_users vu ON vu.user = ca.completed_by\r\nLEFT JOIN `tabAsset` ast ON ast.name = ar.asset\r\nLEFT JOIN `tabItem` it ON it.name = ast.item_code\r\nWHERE ar.docstatus = 1\r\n  AND CAST(ar.downtime * 60 AS UNSIGNED) > 0\r\n  AND DATE(ar.failure_date) BETWEEN %(from_date)s AND %(to_date)s\r\nORDER BY ar.failure_date ASC\r\n\"\"\", {\"from_date\": from_date, \"to_date\": to_date}, as_dict=True)\r\n\r\n# --- Columns ---\r\ncolumns = [\r\n    {\"label\": \"ID\", \"fieldname\": \"id\", \"fieldtype\": \"Data\", \"width\": 120},\r\n    {\"label\": \"Asset Name\", \"fieldname\": \"asset_name\", \"fieldtype\": \"Data\", \"width\": 200},\r\n    {\"label\": \"Location\", \"fieldname\": \"location\", \"fieldtype\": \"Data\", \"width\": 150},\r\n    {\"label\": \"Machine Serial ID\", \"fieldname\": \"machine_serial_id\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Responsible Person\", \"fieldname\": \"responsible_person\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Downtime (mins)\", \"fieldname\": \"downtime_mins\", \"fieldtype\": \"Int\", \"width\": 120},\r\n    {\"label\": \"Failure Date\", \"fieldname\": \"failure_date\", \"fieldtype\": \"Date\", \"width\": 120},\r\n    {\"label\": \"Completed On\", \"fieldname\": \"completed_on\", \"fieldtype\": \"Datetime\", \"width\": 150},\r\n]\r\n\r\n# --- Return for Script Report ---\r\ndata, columns\r\n",
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Machine Breakdown Analysis",
+  "report_script": "# Machine Breakdown Analysis - Script Report (Server side)\r\n# Paste this into Report Script box (no `def execute` and no return)\r\n\r\n# from frappe.utils import today, getdate\r\n\r\nif not filters:\r\n    filters = {}\r\n\r\n# default dates to today if not provided\r\nfrom_date = filters.get(\"from_date\") or today()\r\nto_date = filters.get(\"to_date\") or today()\r\n\r\n# which group by? default to Brand\r\ngroup_by = (filters.get(\"group_by\") or \"Brand\").strip()\r\n\r\n# build dynamic WHERE filters and params\r\nwhere_clauses = [\"ar.docstatus = 1\"]\r\nparams = {\"from_date\": from_date, \"to_date\": to_date}\r\n\r\n# ignore zero downtime\r\nwhere_clauses.append(\"COALESCE(ar.downtime,0) > 0\")\r\n\r\n# failure date range\r\nwhere_clauses.append(\"DATE(ar.failure_date) BETWEEN %(from_date)s AND %(to_date)s\")\r\n\r\n# optional filters\r\nif filters.get(\"brand\"):\r\n    where_clauses.append(\"it.brand = %(brand)s\")\r\n    params[\"brand\"] = filters.get(\"brand\")\r\n\r\nif filters.get(\"category\"):\r\n    where_clauses.append(\"it.custom_item_main_group = %(category)s\")\r\n    params[\"category\"] = filters.get(\"category\")\r\n\r\nif filters.get(\"sub_category\"):\r\n    where_clauses.append(\"it.item_group = %(sub_category)s\")\r\n    params[\"sub_category\"] = filters.get(\"sub_category\")\r\n\r\nif filters.get(\"breakdown_reason\"):\r\n    where_clauses.append(\"ar.custom_problem_description = %(breakdown_reason)s\")\r\n    params[\"breakdown_reason\"] = filters.get(\"breakdown_reason\")\r\n\r\nwhere_sql = \" AND \".join(where_clauses)\r\n\r\n# CTEs: completed action (any change entry containing 'Completed') and valid users\r\n# JSON_SEARCH used to find 'Completed' anywhere in changed array\r\nbase_cte = \"\"\"\r\nWITH completed_actions AS (\r\n    SELECT\r\n        v.docname AS asset_repair,\r\n        v.creation AS completed_on,\r\n        v.owner AS completed_by\r\n    FROM `tabVersion` v\r\n    WHERE v.ref_doctype = 'Asset Repair'\r\n      AND JSON_SEARCH(JSON_EXTRACT(v.data, '$.changed'), 'one', 'Completed') IS NOT NULL\r\n),\r\nvalid_users AS (\r\n    SELECT DISTINCT parent AS user\r\n    FROM `tabHas Role`\r\n    WHERE role IN ('Mechanic', 'Electrician')\r\n)\r\n\"\"\"\r\n\r\n# choose group column mapping\r\ngroup_field_sql = \"\"\r\ngroup_label = \"\"\r\nif group_by.lower() == \"brand\":\r\n    group_field_sql = \"COALESCE(it.brand, 'Unknown')\"\r\n    group_label = \"Brand\"\r\nelif group_by.lower() == \"category\":\r\n    group_field_sql = \"COALESCE(it.custom_item_main_group, 'Unknown')\"\r\n    group_label = \"Category\"    \r\nelif group_by.lower() in (\"breakdown reason\", \"breakdown_reason\", \"reason\"):\r\n    group_field_sql = \"COALESCE(ar.custom_problem_description, 'Unknown')\"\r\n    group_label = \"Breakdown Reason\"\r\nelif group_by.lower() in (\"sub-category\", \"sub_category\", \"sub category\", \"subcategory\"):\r\n    group_field_sql = \"COALESCE(it.item_group, 'Unknown')\"\r\n    group_label = \"Sub-Category\"\r\nelse:\r\n    # fallback to brand\r\n    group_field_sql = \"COALESCE(it.brand, 'Unknown')\"\r\n    group_label = \"Brand\"\r\n\r\n# Aggregation query: group summary\r\nquery = f\"\"\"\r\n{base_cte}\r\nSELECT\r\n    {group_field_sql} AS group_by,\r\n    COUNT(ar.name) AS breakdown_count,\r\n    COALESCE(SUM(ROUND(ar.downtime * 60, 0)), 0) AS total_downtime_mins\r\nFROM `tabAsset Repair` ar\r\nJOIN completed_actions ca ON ca.asset_repair = ar.name\r\nJOIN valid_users vu ON vu.user = ca.completed_by\r\nLEFT JOIN `tabAsset` ast ON ast.name = ar.asset\r\nLEFT JOIN `tabItem` it ON it.name = ast.item_code\r\nWHERE {where_sql}\r\nGROUP BY group_by\r\nORDER BY total_downtime_mins DESC\r\n\"\"\"\r\n\r\n# execute\r\nrows = frappe.db.sql(query, params, as_dict=True)\r\n\r\n# prepare columns and data (Script Report in UI expects columns & data variables)\r\ncolumns = [\r\n    {\"label\": group_label, \"fieldname\": \"group_by\", \"fieldtype\": \"Data\", \"width\": 250},\r\n    {\"label\": \"Breakdown Count\", \"fieldname\": \"breakdown_count\", \"fieldtype\": \"Int\", \"width\": 150},\r\n    {\"label\": \"Total Downtime (mins)\", \"fieldname\": \"total_downtime_mins\", \"fieldtype\": \"Int\", \"width\": 180},\r\n]\r\n\r\ndata = columns,rows\r\n",
+  "report_type": "Script Report",
+  "roles": [
+   {
+    "parent": "Machine Breakdown Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   },
+   {
+    "parent": "Machine Breakdown Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Machine Breakdown Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Supervisor"
+   },
+   {
+    "parent": "Machine Breakdown Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Mechanic"
+   }
+  ],
+  "timeout": 0
+ },
+ {
+  "add_total_row": 1,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": "frappe.query_reports[\"Mechanic Analysis\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            fieldname: \"mechanic\",\r\n            label: __(\"Mechanic\"),\r\n            fieldtype: \"MultiSelectList\",\r\n            options: \"User\",\r\n            get_data: function(txt) {\r\n                return frappe.db.get_list('Has Role', {\r\n                    fields: ['parent as user'],\r\n                    filters: { role: 'Mechanic' },\r\n                    limit_page_length: 50\r\n                }).then(users => {\r\n                    let user_list = users.map(u => u.user).filter(Boolean);\r\n                    if (!user_list.length) return [];\r\n        \r\n                    return frappe.db.get_list('User', {\r\n                        fields: ['name', 'email', 'full_name'],\r\n                        filters: { name: ['in', user_list] },\r\n                        limit_page_length: 50\r\n                    }).then(res => {\r\n                        return res.map(u => ({\r\n                            label: u.email || u.name,      \r\n                            value: u.name,                 \r\n                            description: u.full_name || '' \r\n                        }));\r\n                    });\r\n                });\r\n            }\r\n        },\r\n        \r\n        {\r\n            fieldname: \"electrician\",\r\n            label: __(\"Electrician\"),\r\n            fieldtype: \"MultiSelectList\",\r\n            options: \"User\",\r\n            get_data: function(txt) {\r\n                return frappe.db.get_list('Has Role', {\r\n                    fields: ['parent as user'],\r\n                    filters: { role: 'Electrician' },\r\n                    limit_page_length: 50\r\n                }).then(users => {\r\n                    let user_list = users.map(u => u.user).filter(Boolean);\r\n                    if (!user_list.length) return [];\r\n        \r\n                    return frappe.db.get_list('User', {\r\n                        fields: ['name', 'email', 'full_name'],\r\n                        filters: { name: ['in', user_list] },\r\n                        limit_page_length: 50\r\n                    }).then(res => {\r\n                        return res.map(u => ({\r\n                            label: u.email || u.name,     \r\n                            value: u.name,                 \r\n                            description: u.full_name || ''\r\n                        }));\r\n                    });\r\n                });\r\n            }\r\n        }\r\n\r\n    ]\r\n};\r\n",
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-16 13:09:00.761176",
+  "module": "Asset",
+  "name": "Mechanic Analysis",
+  "prepared_report": 0,
+  "query": "# --- Filters ---\r\nif not filters:\r\n    filters = {}\r\n\r\nfrom_date = filters.get(\"from_date\") or frappe.utils.today()\r\nto_date = filters.get(\"to_date\") or frappe.utils.today()\r\n\r\n# --- Fetch Data ---\r\ndata = frappe.db.sql(\"\"\"\r\nWITH completed_actions AS (\r\n    SELECT\r\n        v.docname AS asset_repair,\r\n        v.creation AS completed_on,\r\n        v.owner AS completed_by\r\n    FROM `tabVersion` v\r\n    WHERE v.ref_doctype = 'Asset Repair'\r\n      AND JSON_CONTAINS(\r\n            JSON_EXTRACT(v.data, '$.changed'),\r\n            JSON_ARRAY('workflow_state','Completed')\r\n      )\r\n),\r\nvalid_users AS (\r\n    SELECT DISTINCT parent AS user\r\n    FROM `tabHas Role`\r\n    WHERE role IN ('Mechanic', 'Electrician')\r\n)\r\nSELECT\r\n    ar.name AS id,\r\n    ar.asset_name AS asset_name,\r\n    ast.location AS location,\r\n    it.custom_manufacturers_serial_number AS machine_serial_id,\r\n    ca.completed_by AS responsible_person,\r\n    CAST(ar.downtime * 60 AS UNSIGNED) AS downtime_mins,\r\n    ar.failure_date AS failure_date,\r\n    ca.completed_on AS completed_on\r\nFROM `tabAsset Repair` ar\r\nJOIN completed_actions ca ON ca.asset_repair = ar.name\r\nJOIN valid_users vu ON vu.user = ca.completed_by\r\nLEFT JOIN `tabAsset` ast ON ast.name = ar.asset\r\nLEFT JOIN `tabItem` it ON it.name = ast.item_code\r\nWHERE ar.docstatus = 1\r\n  AND CAST(ar.downtime * 60 AS UNSIGNED) > 0\r\n  AND DATE(ar.failure_date) BETWEEN %(from_date)s AND %(to_date)s\r\nORDER BY ar.failure_date ASC\r\n\"\"\", {\"from_date\": from_date, \"to_date\": to_date}, as_dict=True)\r\n\r\n# --- Columns ---\r\ncolumns = [\r\n    {\"label\": \"ID\", \"fieldname\": \"id\", \"fieldtype\": \"Data\", \"width\": 120},\r\n    {\"label\": \"Asset Name\", \"fieldname\": \"asset_name\", \"fieldtype\": \"Data\", \"width\": 200},\r\n    {\"label\": \"Location\", \"fieldname\": \"location\", \"fieldtype\": \"Data\", \"width\": 150},\r\n    {\"label\": \"Machine Serial ID\", \"fieldname\": \"machine_serial_id\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Responsible Person\", \"fieldname\": \"responsible_person\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Downtime (mins)\", \"fieldname\": \"downtime_mins\", \"fieldtype\": \"Int\", \"width\": 120},\r\n    {\"label\": \"Failure Date\", \"fieldname\": \"failure_date\", \"fieldtype\": \"Date\", \"width\": 120},\r\n    {\"label\": \"Completed On\", \"fieldname\": \"completed_on\", \"fieldtype\": \"Datetime\", \"width\": 150},\r\n]\r\n\r\n# --- Return for Script Report ---\r\ndata, columns\r\n",
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Mechanic Analysis",
+  "report_script": "filters = filters or {}\r\n\r\nfrom_date = filters.get(\"from_date\") or today()\r\nto_date = filters.get(\"to_date\") or today()\r\nmechanic_filter = filters.get(\"mechanic\") or []\r\nelectrician_filter = filters.get(\"electrician\") or []\r\n\r\n# --- Get all Mechanics / Electricians if filter empty ---\r\nif not mechanic_filter:\r\n    mechanic_filter = [d.parent for d in frappe.get_all(\"Has Role\", filters={\"role\": \"Mechanic\"}, fields=[\"parent\"])]\r\nif not electrician_filter:\r\n    electrician_filter = [d.parent for d in frappe.get_all(\"Has Role\", filters={\"role\": \"Electrician\"}, fields=[\"parent\"])]\r\n\r\nmechanic_electrician_filter = mechanic_filter + electrician_filter\r\n\r\n# --- Breakdown tickets ---\r\nbreakdown_data = frappe.db.sql(\"\"\"\r\nWITH version_logs AS (\r\n    SELECT\r\n        v.docname,\r\n        CASE WHEN v.data LIKE '%%\"workflow_state\",\"Draft\",\"New Request\"%%' THEN v.modified_by END AS new_request_user,\r\n        CASE WHEN v.data LIKE '%%\"workflow_state\",\"New Request\",\"In Progress\"%%' THEN v.modified_by END AS in_progress_user,\r\n        CASE WHEN v.data LIKE '%%\"workflow_state\",\"In Progress\",\"Completed\"%%' THEN v.modified_by END AS completed_user,\r\n        CASE WHEN v.data LIKE '%%\"workflow_state\",\"Draft\",\"New Request\"%%' THEN v.creation END AS new_request_time,\r\n        CASE WHEN v.data LIKE '%%\"workflow_state\",\"New Request\",\"In Progress\"%%' THEN v.creation END AS in_progress_time,\r\n        CASE WHEN v.data LIKE '%%\"workflow_state\",\"In Progress\",\"Completed\"%%' THEN v.creation END AS completed_time\r\n    FROM `tabVersion` v\r\n    INNER JOIN `tabAsset Repair` ar ON ar.name = v.docname\r\n    WHERE v.ref_doctype = 'Asset Repair'\r\n      AND v.data LIKE '%%\"workflow_state\"%%'\r\n      AND DATE(ar.failure_date) BETWEEN %(from_date)s AND %(to_date)s\r\n),\r\ndoc_times AS (\r\n    SELECT\r\n        docname,\r\n        MAX(new_request_time) AS new_request_time,\r\n        MAX(in_progress_time) AS in_progress_time,\r\n        MAX(completed_time) AS completed_time,\r\n        MAX(new_request_user) AS new_request_user,\r\n        MAX(in_progress_user) AS in_progress_user,\r\n        MAX(completed_user) AS completed_user\r\n    FROM version_logs\r\n    GROUP BY docname\r\n)\r\nSELECT\r\n    dt.in_progress_user AS mechanic,\r\n    COALESCE(u.full_name, u.name) AS mechanic_name,\r\n    COUNT(CASE WHEN dt.in_progress_time IS NOT NULL AND dt.completed_time IS NOT NULL THEN dt.docname END) AS breakdown_tickets,\r\n    ROUND(AVG(TIMESTAMPDIFF(MINUTE, dt.new_request_time, dt.in_progress_time)),2) AS avg_response_time,\r\n    ROUND(AVG(TIMESTAMPDIFF(MINUTE, dt.in_progress_time, dt.completed_time)),2) AS avg_repair_time\r\nFROM doc_times dt\r\nLEFT JOIN `tabUser` u ON u.name = dt.in_progress_user\r\nWHERE dt.in_progress_user IS NOT NULL\r\n  AND dt.in_progress_user IN %(mechanics_electricians)s\r\nGROUP BY dt.in_progress_user\r\nORDER BY breakdown_tickets DESC\r\n\"\"\", {\r\n    \"from_date\": from_date,\r\n    \"to_date\": to_date,\r\n    \"mechanics_electricians\": tuple(mechanic_electrician_filter) or (\"\",)\r\n}, as_dict=True)\r\n\r\n\r\n# --- Maintenance tickets ---\r\nmaintenance_data = frappe.db.sql(\"\"\"\r\nSELECT\r\n    aml.task_assignee_email AS user_email,\r\n    COALESCE(u.full_name, aml.task_assignee_email) AS mechanic_name,\r\n    COUNT(*) AS maintenance_closed\r\nFROM `tabAsset Maintenance Log` aml\r\nLEFT JOIN `tabUser` u ON u.name = aml.task_assignee_email\r\nWHERE aml.maintenance_status = 'Completed'\r\n  AND DATE(aml.completion_date) BETWEEN %(from_date)s AND %(to_date)s\r\nGROUP BY aml.task_assignee_email\r\n\"\"\", {\r\n    \"from_date\": from_date,\r\n    \"to_date\": to_date\r\n}, as_dict=True)\r\n\r\n\r\n# --- Merge Breakdown + Maintenance ---\r\nfinal_map = {}\r\n\r\n# First, add breakdown data\r\nfor d in breakdown_data:\r\n    final_map[d[\"mechanic_name\"]] = {\r\n        \"mechanic_name\": d[\"mechanic_name\"],\r\n        \"breakdown_tickets\": d.get(\"breakdown_tickets\") or 0,\r\n        \"avg_response_time\": d.get(\"avg_response_time\") or 0,\r\n        \"avg_repair_time\": d.get(\"avg_repair_time\") or 0,\r\n        \"maintenance_closed\": 0  # initialize 0, will update later if exists\r\n    }\r\n\r\n# Then, merge maintenance data\r\nfor m in maintenance_data:\r\n    if m[\"mechanic_name\"] in final_map:\r\n        final_map[m[\"mechanic_name\"]][\"maintenance_closed\"] = m[\"maintenance_closed\"]\r\n    else:\r\n        # Maintenance-only user\r\n        final_map[m[\"mechanic_name\"]] = {\r\n            \"mechanic_name\": m[\"mechanic_name\"],\r\n            \"breakdown_tickets\": 0,\r\n            \"avg_response_time\": 0,\r\n            \"avg_repair_time\": 0,\r\n            \"maintenance_closed\": m[\"maintenance_closed\"]\r\n        }\r\n\r\nfinal_data = list(final_map.values())\r\n\r\n# --- Columns ---\r\ncolumns = [\r\n    {\"label\": \"Mechanic Name\", \"fieldname\": \"mechanic_name\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"label\": \"Breakdown Tickets Repaired\", \"fieldname\": \"breakdown_tickets\", \"fieldtype\": \"Int\", \"width\": 160},\r\n    {\"label\": \"Avg Response Time (mins)\", \"fieldname\": \"avg_response_time\", \"fieldtype\": \"Float\", \"width\": 160},\r\n    {\"label\": \"Avg Repair Time (mins)\", \"fieldname\": \"avg_repair_time\", \"fieldtype\": \"Float\", \"width\": 160},\r\n    {\"label\": \"Maintenance Tickets Closed\", \"fieldname\": \"maintenance_closed\", \"fieldtype\": \"Int\", \"width\": 160},\r\n]\r\n\r\ndata = columns, final_data\r\n",
+  "report_type": "Script Report",
+  "roles": [
+   {
+    "parent": "Mechanic Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   },
+   {
+    "parent": "Mechanic Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Mechanic Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Supervisor"
+   },
+   {
+    "parent": "Mechanic Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Mechanic"
+   }
+  ],
+  "timeout": 0
+ },
+ {
+  "add_total_row": 1,
+  "add_translate_data": 0,
+  "columns": [],
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Report",
+  "filters": [],
+  "is_standard": "No",
+  "javascript": "frappe.query_reports[\"Machine Analysis\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        }\r\n\r\n    ]\r\n};\r\n",
+  "json": null,
+  "letter_head": null,
+  "modified": "2025-10-16 12:52:34.780644",
+  "module": "Asset",
+  "name": "Machine Analysis",
+  "prepared_report": 0,
+  "query": "SELECT\r\n    \"Active Machines\" AS \"Machines\",\r\n    COUNT(CASE WHEN purchase_receipt IS NULL THEN 1 END) AS \"Rented Machines\",\r\n    COUNT(CASE WHEN purchase_receipt IS NOT NULL THEN 1 END) AS \"Purchased Machines\",\r\n    COUNT(*) AS \"Count as on Date\"\r\nFROM tabAsset\r\nWHERE location != 'Idle Store'\r\n\r\nUNION ALL\r\n\r\nSELECT\r\n    \"In-Repair Machines\" AS \"Machines\",\r\n    COUNT(CASE WHEN ast.purchase_receipt IS NULL THEN 1 END) AS \"Rented Machines\",\r\n    COUNT(CASE WHEN ast.purchase_receipt IS NOT NULL THEN 1 END) AS \"Purchased Machines\",\r\n    COUNT(*) AS \"Count as on Date\"\r\nFROM tabAsset ast\r\nWHERE ast.name IN (\r\n        SELECT DISTINCT asset\r\n        FROM `tabAsset Repair`\r\n        WHERE workflow_state != 'Draft'\r\n          AND DATE(failure_date) BETWEEN %(from_date)s AND %(to_date)s\r\n    );\r\n",
+  "ref_doctype": "Asset Repair",
+  "reference_report": null,
+  "report_name": "Machine Analysis",
+  "report_script": "frappe.query_reports[\"Machine Analysis\"] = {\r\n    \"filters\": [\r\n        {\r\n            \"fieldname\": \"from_date\",\r\n            \"label\": __(\"From Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        },\r\n        {\r\n            \"fieldname\": \"to_date\",\r\n            \"label\": __(\"To Date\"),\r\n            \"fieldtype\": \"Date\",\r\n            \"default\": frappe.datetime.get_today()\r\n        }\r\n\r\n    ]\r\n};\r\n",
+  "report_type": "Query Report",
+  "roles": [
+   {
+    "parent": "Machine Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Quality Manager"
+   },
+   {
+    "parent": "Machine Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Manufacturing Manager"
+   },
+   {
+    "parent": "Machine Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Supervisor"
+   },
+   {
+    "parent": "Machine Analysis",
+    "parentfield": "roles",
+    "parenttype": "Report",
+    "role": "Mechanic"
+   }
+  ],
+  "timeout": 0
+ }
+]

@@ -8,6 +8,95 @@ app_license = "mit"
 # Apps
 # ------------------
 
+# @author: Azizul Islam
+# Date: 2024-06-10
+# app_include_css = ["/assets/asset/css/asset_dashboard.css"]
+# app_include_js = ["/assets/asset/js/asset_dashboard.js"]
+
+# # for global load
+# app_include_js = [
+#     "/assets/asset/js/asset_qr_code_scanner.js"
+#     , "/assets/asset/js/asset_repair_problem_description.js"
+# ]
+
+# doctype_js = {
+#     "Asset Repair": [
+#         "public/js/asset_qr_code_scanner.js",
+#         "public/js/asset_repair_problem_description.js"
+#     ]
+# }
+
+# doctype_list_js = {
+#     "Asset Repair": "public/js/asset_repair_list_filter_scanner.js"
+# }
+
+# doc_events = {
+#     "Asset Repair": {
+#         "on_update": "asset.custom_server_script.asset_repair_notification_send.send_notifications"
+#     }
+# }
+
+
+fixtures = [
+    # # Custom Fields
+    # {"doctype": "Custom Field"},
+
+    # # Property Setter
+    # {"doctype": "Property Setter"},
+
+    # Print Formats
+    {
+        "doctype": "Print Format",
+        "filters": {
+            "name": ["in", ["Asset QR Label", "Asset QR Print"]]
+        }
+    },
+
+    # Reports
+    {
+        "doctype": "Report",
+        "filters": {
+            "name": ["in", ["Asset Repair Summary", "Active Downtime", 
+            "Machine Breakdown Analysis", "Asset Repair Timings", 
+            "Asset Downtime", "Mechanic Analysis", "Machine Analysis", "Mechanic and Electrician Working Information"]]
+        }
+    },
+
+    # Dashboards
+    {
+        "doctype": "Dashboard",
+        "filters": {
+            "name": ["in", ["Asset Dashboard"]]
+        }
+    },
+
+    # Only Asset Repair related Client Scripts
+    {
+        "doctype": "Client Script",
+        "filters": {
+            "dt": "Asset Repair",     # Doctype wise filter
+            "enabled": 1              # Only enabled scripts
+        }
+    },
+
+    # Only Asset Repair related Server Scripts
+    {
+        "doctype": "Server Script",
+        "filters": {
+            "reference_doctype": "Asset Repair",  # Doctype linked script
+            "disabled": 0                           # Only enabled scripts
+        }
+    }
+
+    # # Dashboard Chart
+    # {"doctype": "Dashboard Chart"},
+
+    # # Workspaces
+    # {"doctype": "Workspace"}
+]
+
+
+
 # required_apps = []
 
 # Each item in the list will be shown as an app in the apps page
